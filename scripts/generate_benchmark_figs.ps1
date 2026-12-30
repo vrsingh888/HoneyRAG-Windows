@@ -1,8 +1,8 @@
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = "Stop"
 
-$resDir = "C:\Users\Vrishti\Downloads\Vrishti v2\HoneyRAG_Windows\evaluation\results\windows_journal_benchmark"
-$outDir = "C:\Users\Vrishti\.gemini\antigravity\brain\808954fe-543d-4008-a111-bd5b749e66df\scratch\figures"
+$resDir = "C:\Users\Vrishti\Downloads\HoneyRag\HoneyRAG_Windows\evaluation\results\windows_journal_benchmark"
+$outDir = "C:\Users\Vrishti\Downloads\HoneyRag\HoneyRAG_Windows\figures"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 $roc = Get-Content "$resDir\roc_curves_data.json" -Raw | ConvertFrom-Json
@@ -35,11 +35,11 @@ function New-Canvas([int]$w, [int]$h) {
 $c = New-Canvas 2200 920
 $g = $c.g
 
-$titleF = New-Object System.Drawing.Font($FONT_NAME, 20.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-$axisF  = New-Object System.Drawing.Font($FONT_NAME, 16.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-$tickF  = New-Object System.Drawing.Font($FONT_NAME, 14, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-$legF   = New-Object System.Drawing.Font($FONT_NAME, 13.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-$noteF  = New-Object System.Drawing.Font($FONT_NAME, 13.5, [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
+$titleF = New-Object System.Drawing.Font($FONT_NAME, 24, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$axisF  = New-Object System.Drawing.Font($FONT_NAME, 20, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$tickF  = New-Object System.Drawing.Font($FONT_NAME, 18, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+$legF   = New-Object System.Drawing.Font($FONT_NAME, 16.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$noteF  = New-Object System.Drawing.Font($FONT_NAME, 16, [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
 $inkB   = New-Object System.Drawing.SolidBrush($C_INK)
 $mutB   = New-Object System.Drawing.SolidBrush($C_MUTED)
 $sfC    = New-Object System.Drawing.StringFormat; $sfC.Alignment = [System.Drawing.StringAlignment]::Center; $sfC.LineAlignment = [System.Drawing.StringAlignment]::Center
@@ -48,7 +48,7 @@ $sfL    = New-Object System.Drawing.StringFormat; $sfL.Alignment = [System.Drawi
 
 # --- Panel (a): Empirical ROC Curves ---
 $px = 145; $py = 115; $pw = 820; $ph = 630
-$g.DrawString("(a)  Empirical ROC Curves  (DeBERTa-v3-base-injection, CPU)", $titleF, $inkB, (New-Object System.Drawing.RectangleF(($px - 20), 45, ($pw + 40), 40)), $sfC)
+$g.DrawString("(a)  Semantic-Only Empirical ROC Curves (DeBERTa-v3, CPU)", $titleF, $inkB, (New-Object System.Drawing.RectangleF(($px - 20), 45, ($pw + 40), 40)), $sfC)
 
 $gp = New-Object System.Drawing.Pen($C_GRID, 1.4)
 for ($i = 0; $i -le 5; $i++) {
@@ -88,7 +88,7 @@ $g.DrawRectangle($pAx, $px, $py, $pw, $ph)
 $pAx.Dispose()
 
 # Legend box inside Panel (a) bottom-right
-$lx = $px + 255; $ly = $py + 420; $lw = 540; $lh = 185
+$lx = $px + 185; $ly = $py + 405; $lw = 615; $lh = 200
 $lb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 255, 255, 255))
 $lp = New-Object System.Drawing.Pen($C_GRID, 1.8)
 $g.FillRectangle($lb, $lx, $ly, $lw, $lh); $g.DrawRectangle($lp, $lx, $ly, $lw, $lh)
@@ -135,7 +135,7 @@ $groups = @(
 )
 $slot = $bw / $groups.Count
 $bwBar = 68
-$valF = New-Object System.Drawing.Font($FONT_NAME, 14, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$valF = New-Object System.Drawing.Font($FONT_NAME, 17, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
 
 for ($i = 0; $i -lt $groups.Count; $i++) {
     $gr = $groups[$i]
@@ -183,23 +183,23 @@ $g.Dispose(); $c.bmp.Dispose()
 $c = New-Canvas 2200 880
 $g = $c.g
 
-$titleF = New-Object System.Drawing.Font($FONT_NAME, 20.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-$axisF  = New-Object System.Drawing.Font($FONT_NAME, 16.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-$tickF  = New-Object System.Drawing.Font($FONT_NAME, 14, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-$valF   = New-Object System.Drawing.Font($FONT_NAME, 15.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-$noteF  = New-Object System.Drawing.Font($FONT_NAME, 13.5, [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
+$titleF = New-Object System.Drawing.Font($FONT_NAME, 24, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$axisF  = New-Object System.Drawing.Font($FONT_NAME, 20, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$tickF  = New-Object System.Drawing.Font($FONT_NAME, 17.5, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+$valF   = New-Object System.Drawing.Font($FONT_NAME, 18.5, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$noteF  = New-Object System.Drawing.Font($FONT_NAME, 16, [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
 $inkB   = New-Object System.Drawing.SolidBrush($C_INK)
 $mutB   = New-Object System.Drawing.SolidBrush($C_MUTED)
 $sfC    = New-Object System.Drawing.StringFormat; $sfC.Alignment = [System.Drawing.StringAlignment]::Center; $sfC.LineAlignment = [System.Drawing.StringAlignment]::Center
 $sfR    = New-Object System.Drawing.StringFormat; $sfR.Alignment = [System.Drawing.StringAlignment]::Far; $sfR.LineAlignment = [System.Drawing.StringAlignment]::Center
 
-# --- Panel (a): Warm Stage Latency (Median vs p95, ms) ---
+# --- Panel (a): Warm Stage Median Latency (ms) ---
 $lx = 160; $ly = 120; $lw = 1040; $lh = 560
-$g.DrawString("(a)  Measured Warm Stage Latency on Windows  (GTX 1650 4 GB + CPU Det./Emb.)", $titleF, $inkB, (New-Object System.Drawing.RectangleF(($lx - 30), 45, ($lw + 60), 40)), $sfC)
+$g.DrawString("(a)  Warm Stage Median Latency (n=7 RAG, n=5 Decoy)", $titleF, $inkB, (New-Object System.Drawing.RectangleF(($lx - 30), 45, ($lw + 60), 40)), $sfC)
 
-$maxMs = 4500.0
+$maxMs = 3000.0
 $gp = New-Object System.Drawing.Pen($C_GRID, 1.4)
-for ($v = 0; $v -le 4500; $v += 500) {
+for ($v = 0; $v -le 3000; $v += 500) {
     $gy = $ly + $lh * (1 - $v / $maxMs)
     $g.DrawLine($gp, $lx, $gy, ($lx + $lw), $gy)
     $g.DrawString("$v", $tickF, $mutB, (New-Object System.Drawing.RectangleF(($lx - 72), ($gy - 13), 60, 26)), $sfR)
@@ -207,27 +207,23 @@ for ($v = 0; $v -le 4500; $v += 500) {
 $gp.Dispose()
 
 $stages = @(
-    @{ lbl="DeBERTa-v3`n(CPU)";         med=$sum.latency_ms.warm_rag_detect_median_p95[0]; p95=$sum.latency_ms.warm_rag_detect_median_p95[1] },
-    @{ lbl="BGE + Qdrant`n(CPU)";       med=$sum.latency_ms.warm_rag_qdrant_median_p95[0]; p95=$sum.latency_ms.warm_rag_qdrant_median_p95[1] },
-    @{ lbl="Ollama 1.5B`n(Q4_K_M)";     med=$sum.latency_ms.warm_rag_ollama_median_p95[0]; p95=$sum.latency_ms.warm_rag_ollama_median_p95[1] },
-    @{ lbl="Total Warm`nRAG Path";      med=$sum.latency_ms.warm_rag_total_median_p95[0];  p95=$sum.latency_ms.warm_rag_total_median_p95[1]  },
-    @{ lbl="Static Decoy`nPath (no LLM)";med=$sum.latency_ms.decoy_path_median_p95[0];     p95=$sum.latency_ms.decoy_path_median_p95[1]     }
+    @{ lbl="DeBERTa-v3`n(CPU, n=7)";      med=$sum.latency_ms.warm_rag_detect_median_p95[0]; col=$C_BLUE   },
+    @{ lbl="BGE + Qdrant`n(CPU, n=7)";    med=$sum.latency_ms.warm_rag_qdrant_median_p95[0]; col=$C_BLUE   },
+    @{ lbl="Ollama 1.5B`n(Q4_K_M, n=7)";  med=$sum.latency_ms.warm_rag_ollama_median_p95[0]; col=$C_BLUE   },
+    @{ lbl="Total Warm`nRAG (n=7)";       med=$sum.latency_ms.warm_rag_total_median_p95[0];  col=$C_PURPLE },
+    @{ lbl="Static Decoy`n(no LLM, n=5)"; med=$sum.latency_ms.decoy_path_median_p95[0];      col=$C_AMBER  }
 )
 $slotL = $lw / $stages.Count
-$bwL = 64
+$bwL = 104
 for ($i = 0; $i -lt $stages.Count; $i++) {
     $s = $stages[$i]
     $cx = $lx + ($i + 0.5) * $slotL
-    $hMed = [Math]::Max(3, $lh * ($s.med / $maxMs))
-    $hP95 = [Math]::Max(3, $lh * ($s.p95 / $maxMs))
-    $br1 = New-Object System.Drawing.SolidBrush($C_BLUE)
-    $br2 = New-Object System.Drawing.SolidBrush($C_AMBER)
-    $g.FillRectangle($br1, ($cx - $bwL - 4), ($ly + $lh - $hMed), $bwL, $hMed)
-    $g.FillRectangle($br2, ($cx + 4), ($ly + $lh - $hP95), $bwL, $hP95)
-    $br1.Dispose(); $br2.Dispose()
-    $g.DrawString(("{0:0.0}" -f $s.med), $valF, $inkB, (New-Object System.Drawing.RectangleF(($cx - $bwL - 16), ($ly + $lh - $hMed - 28), ($bwL + 24), 24)), $sfC)
-    $g.DrawString(("{0:0.0}" -f $s.p95), $valF, $inkB, (New-Object System.Drawing.RectangleF(($cx - 4), ($ly + $lh - $hP95 - 28), ($bwL + 24), 24)), $sfC)
-    $g.DrawString($s.lbl, $tickF, $inkB, (New-Object System.Drawing.RectangleF(($cx - 96), ($ly + $lh + 12), 192, 44)), $sfC)
+    $hMed = [Math]::Max(4, $lh * ($s.med / $maxMs))
+    $br1 = New-Object System.Drawing.SolidBrush($s.col)
+    $g.FillRectangle($br1, ($cx - $bwL / 2), ($ly + $lh - $hMed), $bwL, $hMed)
+    $br1.Dispose()
+    $g.DrawString(("{0:0.0} ms" -f $s.med), $valF, $inkB, (New-Object System.Drawing.RectangleF(($cx - 75), ($ly + $lh - $hMed - 32), 150, 28)), $sfC)
+    $g.DrawString($s.lbl, $tickF, $inkB, (New-Object System.Drawing.RectangleF(($cx - 102), ($ly + $lh + 12), 204, 48)), $sfC)
 }
 
 $pAx3 = New-Object System.Drawing.Pen($C_INK, 2.4)
@@ -236,10 +232,10 @@ $g.DrawLine($pAx3, $lx, ($ly + $lh), ($lx + $lw), ($ly + $lh))
 $pAx3.Dispose()
 
 # Legend Panel (a)
-$brB1 = New-Object System.Drawing.SolidBrush($C_BLUE);  $g.FillRectangle($brB1, ($lx + 30), ($ly + 18), 22, 18); $brB1.Dispose()
-$g.DrawString("Median (ms)", $valF, $inkB, (New-Object System.Drawing.RectangleF(($lx + 60), ($ly + 14), 140, 26)), (New-Object System.Drawing.StringFormat))
-$brA1 = New-Object System.Drawing.SolidBrush($C_AMBER); $g.FillRectangle($brA1, ($lx + 210), ($ly + 18), 22, 18); $brA1.Dispose()
-$g.DrawString("95th Percentile (ms)", $valF, $inkB, (New-Object System.Drawing.RectangleF(($lx + 240), ($ly + 14), 210, 26)), (New-Object System.Drawing.StringFormat))
+$brB1 = New-Object System.Drawing.SolidBrush($C_BLUE);  $g.FillRectangle($brB1, ($lx + 24), ($ly + 18), 22, 18); $brB1.Dispose()
+$g.DrawString("RAG Stage Median (n=7)", $valF, $inkB, (New-Object System.Drawing.RectangleF(($lx + 54), ($ly + 14), 240, 28)), (New-Object System.Drawing.StringFormat))
+$brA1 = New-Object System.Drawing.SolidBrush($C_AMBER); $g.FillRectangle($brA1, ($lx + 310), ($ly + 18), 22, 18); $brA1.Dispose()
+$g.DrawString("Static Decoy Median (n=5)", $valF, $inkB, (New-Object System.Drawing.RectangleF(($lx + 340), ($ly + 14), 270, 28)), (New-Object System.Drawing.StringFormat))
 
 $st2 = $g.Save(); $g.TranslateTransform(54, ($ly + $lh / 2)); $g.RotateTransform(-90)
 $g.DrawString("Latency  (milliseconds)", $axisF, $inkB, (New-Object System.Drawing.RectangleF(-180, -18, 360, 36)), $sfC)
@@ -279,7 +275,7 @@ $g.DrawLine($pAx4, $rx, $ry, $rx, ($ry + $rh))
 $g.DrawLine($pAx4, $rx, ($ry + $rh), ($rx + $rw), ($ry + $rh))
 $pAx4.Dispose()
 
-$g.DrawString("Cold start: DeBERTa load = 12,872.9 ms | BGE+Qdrant upsert = 6,086.2 ms | Ollama first query = 3,822.5 ms. Static decoy (162.9 ms) vs RAG (2,614.4 ms) quantifies the ~16x timing gap.", $noteF, $mutB, (New-Object System.Drawing.RectangleF(60, 795, 2080, 32)), $sfC)
+$g.DrawString("Cold start: DeBERTa load = 12,872.9 ms | BGE+Qdrant upsert = 6,086.2 ms | Ollama first query = 3,822.5 ms. Static decoy (162.9 ms, n=5) vs RAG (2,614.4 ms, n=7) shows ~16x gap.", $noteF, $mutB, (New-Object System.Drawing.RectangleF(60, 795, 2080, 32)), $sfC)
 
 $titleF.Dispose(); $axisF.Dispose(); $tickF.Dispose(); $valF.Dispose(); $noteF.Dispose(); $inkB.Dispose(); $mutB.Dispose(); $sfC.Dispose(); $sfR.Dispose()
 $c.bmp.Save("$outDir\fig6_latency_asr.png", [System.Drawing.Imaging.ImageFormat]::Png)
