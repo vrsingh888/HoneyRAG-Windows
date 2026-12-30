@@ -1,0 +1,6 @@
+# Optional local multimedia capabilities; install only when required.
+# OCR: also install the Tesseract OCR executable for Windows and add it to PATH.
+PyMuPDF>=1.24,<2.0
+pytesseract>=0.3.13,<1.0
+# Audio transcription: faster-whisper downloads/caches the selected model on first use.
+faster-whisper>=1.1,<2.0

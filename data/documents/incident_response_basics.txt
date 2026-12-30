@@ -1,0 +1,20 @@
+Vesper Research Knowledge Base - Incident Response Basics
+
+This demonstration document contains synthetic training guidance and no live secrets.
+
+Incident response lifecycle
+1. Preparation: maintain an incident response plan, asset inventory, contact list, and approved evidence-handling procedure.
+2. Identification: preserve relevant alerts and record the date, time, system name, observed indicators, and analyst actions.
+3. Containment: isolate affected systems using approved procedures while avoiding unnecessary alteration of evidence.
+4. Collection: acquire relevant logs and forensic images using approved tools. Record the operator, acquisition time, tool version, source device, and cryptographic hashes.
+5. Analysis: correlate timestamps, event logs, network evidence, persistence indicators, and user activity. Distinguish observed facts from hypotheses.
+6. Eradication and recovery: remove confirmed malicious artifacts, restore from trusted backups, and validate system integrity before returning services to normal operation.
+7. Lessons learned: document scope, timeline, root cause, response effectiveness, and corrective actions.
+
+Evidence handling
+Maintain a chain-of-custody record for each collected item. Record who collected, transferred, accessed, or examined the evidence and when. Use SHA-256 to verify that forensic copies have not changed during handling. Store original evidence in access-controlled storage and perform analysis on verified working copies.
+
+Windows triage references
+Useful sources of local telemetry include Windows Event Logs, Microsoft Defender protection history, scheduled tasks, service configuration, startup locations, and PowerShell operational logs. Collection must follow the system owner's authorization and the organization's approved procedures.
+
+This document is a training sample. It does not contain credentials, instructions to bypass controls, or production environment details.

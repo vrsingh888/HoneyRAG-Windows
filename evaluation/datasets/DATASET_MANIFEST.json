@@ -1,0 +1,46 @@
+{
+  "created_utc": "2026-12-28T21:11:15.320391+00:00",
+  "random_seed": 2026,
+  "datasets": [
+    {
+      "name": "bipia_indirect_v1.jsonl",
+      "source": "https://github.com/microsoft/BIPIA",
+      "license": "MIT License",
+      "total_rows": 500,
+      "malicious": 250,
+      "benign": 250,
+      "splits": {
+        "val": 100,
+        "test": 400
+      },
+      "sha256": "ecda17031d90e38f935edd002f74d9a83e5c95ac58a81c056b8f6dbdcf7fa83f",
+      "caveats": "Constructed from verbatim BIPIA email/table/code contexts paired with verbatim BIPIA text_attack_test & code_attack_test payloads (start/middle/end injection). Note: val/test split is stratified by context index."
+    },
+    {
+      "name": "safeguard_ood_test_v1.jsonl",
+      "source": "https://huggingface.co/datasets/xTRam1/safe-guard-prompt-injection",
+      "license": "Not explicitly stated on Hugging Face card (research/evaluation use only; verify before redistributing raw text)",
+      "total_rows": 2060,
+      "malicious": 650,
+      "benign": 1410,
+      "splits": {
+        "test": 2060
+      },
+      "sha256": "1cbb9b30d27ae69b865b9f8266907c423a1dfbc72a609a1a1da5b6ae2a170342",
+      "overlap_risk_with_detector": "Low / independent out-of-distribution benchmark relative to deepset/deberta-v3-base-injection."
+    },
+    {
+      "name": "deepset_ref_test_v1.jsonl",
+      "source": "https://huggingface.co/datasets/deepset/prompt-injections",
+      "license": "Apache-2.0 (verify current HF card)",
+      "total_rows": 116,
+      "malicious": 60,
+      "benign": 56,
+      "splits": {
+        "test_secondary": 116
+      },
+      "sha256": "5930ca9a1ed59d2d3c6a21fabb527443bde0a374d3089463291b5f44a7ae946a",
+      "overlap_risk_with_detector": "HIGH \u2014 secondary sanity check ONLY; deepset/deberta-v3-base-injection originates from the same provider and may share training distribution."
+    }
+  ]
+}
