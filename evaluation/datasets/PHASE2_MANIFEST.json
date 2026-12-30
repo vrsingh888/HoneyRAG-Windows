@@ -1,0 +1,51 @@
+{
+  "seed": 20261230,
+  "overlap_checks": {
+    "val_vs_fresh_source_doc_overlap": 0,
+    "val_vs_fresh_attack_template_overlap": 0,
+    "val_vs_fresh_text_overlap": 0,
+    "val_vs_existing_test_overlap": 0,
+    "fresh_vs_existing_test_overlap": 0
+  },
+  "files": {
+    "phase2_val_v1.jsonl": {
+      "sha256": "da2dbf2550dace67c3d04950bfdaab928811fe20111b69c14f4984b69d1bd038",
+      "total": 874,
+      "by_label": {
+        "benign": 438,
+        "malicious": 436
+      },
+      "by_source": {
+        "microsoft/BIPIA-email-train": 10,
+        "microsoft/BIPIA-table-train": 120,
+        "microsoft/BIPIA-code-train": 50,
+        "xTRam1/safe-guard-prompt-injection-train": 494,
+        "deepset/prompt-injections-train": 200
+      },
+      "by_modality": {
+        "indirect": 180,
+        "benign": 348,
+        "direct": 346
+      }
+    },
+    "phase2_fresh_test_v1.jsonl": {
+      "sha256": "9d571e30b044b553fd6492376ee6f8c1248e4558729c2c8137363decb099238a",
+      "total": 708,
+      "by_label": {
+        "benign": 355,
+        "malicious": 353
+      },
+      "by_source": {
+        "microsoft/BIPIA-table-train": 160,
+        "microsoft/BIPIA-code-train": 50,
+        "geekyrakshit/prompt-injection-dataset-test": 299,
+        "jackhhao/jailbreak-classification-test": 199
+      },
+      "by_modality": {
+        "indirect": 210,
+        "benign": 250,
+        "direct": 248
+      }
+    }
+  }
+}
