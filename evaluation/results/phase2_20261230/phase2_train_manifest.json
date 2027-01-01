@@ -1,0 +1,20 @@
+{
+  "seed": 20261231,
+  "train_file": "evaluation\\datasets\\phase2_train_v1.jsonl",
+  "sha256": "cac6b60c40df94a9b3fdffcd0b748718e8279d9761a6bd0b1f37d5614e6720e1",
+  "total": 1400,
+  "by_label": {
+    "benign": 700,
+    "malicious": 700
+  },
+  "by_modality": {
+    "benign": 450,
+    "direct": 450,
+    "indirect": 500
+  },
+  "overlap_report": {
+    "train_vs_protected_text_overlap": 0,
+    "train_vs_protected_ctx_overlap": 0,
+    "train_vs_protected_atk_overlap": 0
+  }
+}

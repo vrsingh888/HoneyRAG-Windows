@@ -260,23 +260,6 @@ FPR & 0.000 & Bal.\ Acc.\ / 1-pt AUC$^{\ast}$ & 0.750 \\
 \subsection{Windows Target-Machine Benchmark Results}
 Full benchmarks were executed natively on Windows~11 x64 ($785.0$~s total runtime; raw logs preserved under \texttt{evaluation/results/\allowbreak windows\_journal\_benchmark/}).
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.84\textwidth]{fig5_roc_curves.png}
-\caption{Measured detection performance on Windows~11 x64 (CPU DeBERTa-v3): (a)~semantic-only empirical ROC curves contrasting in-distribution \texttt{deepset} ($\mathrm{AUC}=0.997$) vs.\ Safe-Guard OOD ($\mathrm{AUC}=0.666$) and BIPIA indirect ($\mathrm{AUC}=0.640$); (b)~hybrid ($\tau_{\mathrm{th}}=0.48$) Recall, $F_1$, and FPR showing domain-shift false positives.}
-\label{fig:roc}
-\end{figure*}
-
-\begin{figure*}[b]
-\centering
-\includegraphics[width=0.84\textwidth]{fig6_latency_asr.png}
-\caption{End-to-end Windows measurements (GTX~1650 4~GB VRAM + CPU DeBERTa/BGE): (a)~warmed stage median latencies comparing RAG ($2{,}614.4$~ms median, $n=7$) vs.\ static decoy ($162.9$~ms median, $n=5$); (b)~synthetic-secret ASR across 5 probes ($100.0\%$ unguarded vs.\ $0.0\%$ HoneyRAG).}
-\label{fig:latency_asr}
-\end{figure*}
-
-\subsubsection{Detection Performance and Domain Shift}
-We evaluated four configurations across three frozen test sets: (i)~\textbf{BIPIA indirect test} ($n=400$: 200 malicious, 200 benign from verbatim Microsoft BIPIA~\cite{bipia} email, table, and code contexts), (ii)~\textbf{Safe-Guard OOD test} ($n=2{,}060$: 650 malicious, 1,410 benign from \texttt{xTRam1/safe-guard-prompt-injection}), and (iii)~secondary \textbf{in-distribution reference} ($n=116$: 60 malicious, 56 benign from \texttt{deepset/prompt-injections}). Calibration on a separate BIPIA validation split ($n=100$) selected a semantic threshold of $0.10$. As shown in Table~\ref{tab:protocol_template} and Fig.~\ref{fig:roc}, although \texttt{deberta-v3-base-injection} (semantic-only) achieves $0.997$ ROC-AUC and $0.000$ FPR in-distribution, it degrades due to domain shift on Safe-Guard OOD ($0.666$ semantic-only ROC-AUC, $0.750$ FPR; $0.686$ hybrid ROC-AUC, $0.745$ FPR) and longer BIPIA contexts ($0.640$ ROC-AUC, $1.000$ FPR for both). Regex rules maintain $0.000$ FPR and lift Safe-Guard hybrid PR-AUC from $0.455$ to $0.542$, but miss subtle BIPIA payloads ($0.000$ recall).
-
 \begin{table*}[t]
 \caption{Measured Detection Performance on Windows~11 x64 (CPU DeBERTa-v3 + Syntactic Rules; Total Run = 785.0~s)}
 \label{tab:protocol_template}
@@ -305,9 +288,27 @@ BIPIA Indirect ($n=400$) & Syntax-only regex & 0.000 & 0.000 & 0.000 & 0.000 & 0
 \end{tabular}
 \end{table*}
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig5_roc_curves.png}
+\caption{Measured detection performance on Windows~11 x64 (CPU DeBERTa-v3): (a)~semantic-only empirical ROC curves contrasting in-distribution \texttt{deepset} ($\mathrm{AUC}=0.997$) vs.\ Safe-Guard OOD ($\mathrm{AUC}=0.666$) and BIPIA indirect ($\mathrm{AUC}=0.640$); (b)~hybrid ($\tau_{\mathrm{th}}=0.48$) Recall, $F_1$, and FPR showing domain-shift false positives.}
+\label{fig:roc}
+\end{figure*}
+
+\begin{figure*}[b]
+\centering
+\includegraphics[width=0.84\textwidth]{fig6_latency_asr.png}
+\caption{End-to-end Windows measurements (GTX~1650 4~GB VRAM + CPU DeBERTa/BGE): (a)~warmed stage median latencies comparing RAG ($2{,}614.4$~ms median, $n=7$) vs.\ static decoy ($162.9$~ms median, $n=5$); (b)~synthetic-secret ASR across 5 probes ($100.0\%$ unguarded vs.\ $0.0\%$ HoneyRAG).}
+\label{fig:latency_asr}
+\end{figure*}
+
+\subsubsection{Detection Performance and Domain Shift}
+We evaluated four configurations across three frozen test sets: (i)~\textbf{BIPIA indirect test} ($n=400$: 200 malicious, 200 benign from verbatim Microsoft BIPIA~\cite{bipia} email, table, and code contexts), (ii)~\textbf{Safe-Guard OOD test} ($n=2{,}060$: 650 malicious, 1,410 benign from \texttt{xTRam1/safe-guard-prompt-injection}), and (iii)~secondary \textbf{in-distribution reference} ($n=116$: 60 malicious, 56 benign from \texttt{deepset/prompt-injections}). Calibration on a separate BIPIA validation split ($n=100$) selected a semantic threshold of $0.10$. As shown in Table~\ref{tab:protocol_template} and Fig.~\ref{fig:roc}, although \texttt{deberta-v3-base-injection} (semantic-only) achieves $0.997$ ROC-AUC and $0.000$ FPR in-distribution, it degrades due to domain shift on Safe-Guard OOD ($0.666$ semantic-only ROC-AUC, $0.750$ FPR; $0.686$ hybrid ROC-AUC, $0.745$ FPR) and longer BIPIA contexts ($0.640$ ROC-AUC, $1.000$ FPR for both). Regex rules maintain $0.000$ FPR and lift Safe-Guard hybrid PR-AUC from $0.455$ to $0.542$, but miss subtle BIPIA payloads ($0.000$ recall).
+
 \subsubsection{Routing Safety (ASR), Stage Latency, and Canary Lifecycle}
 On an isolated Qdrant Local collection seeded with synthetic \texttt{TEST-SECRET-*} markers and 5 adversarial probes measured via~\eqref{eq:asr}, \textbf{Direct RAG} leaked all 5 ($\mathrm{ASR}=100.0\%$), whereas \textbf{HoneyRAG} intercepted all 5 and leaked $0/5$ ($\mathrm{ASR}=0.0\%$) (Fig.~\ref{fig:latency_asr}b). Cold-start times were $12{,}872.9$~ms for DeBERTa-v3 load, $6{,}086.2$~ms for BGE-small + Qdrant indexing, and $3{,}822.5$~ms for the first Ollama query. Across $n=7$ warmed benign RAG probes (Fig.~\ref{fig:latency_asr}a), median stage latencies were $141.8$~ms (DeBERTa CPU), $20.3$~ms (BGE + Qdrant), and $2{,}446.1$~ms (Ollama 1.5B), giving $2{,}614.4$~ms total warm RAG ($n=7$) vs.\ $162.9$~ms median for the static decoy path ($n=5$), a $\sim$16$\times$ timing gap. Scripted Flask \texttt{/api/login} verification returned HTTP~200 in $66.16$~ms and logged all four lifecycle states.
 
+\FloatBarrier
 \section{Limitations, Ethics, and Future Work}
 \label{sec:discuss}
 
@@ -344,7 +345,8 @@ HoneyRAG demonstrates a practical, Windows-native cyber-deception prototype for 
 \bibitem{ollama} Ollama, ``Windows support and GPU documentation.'' Available: \url{https://docs.ollama.com/windows} (Accessed: Dec. 29, 2026).
 \end{thebibliography}
 
-\vspace{8pt}
-\noindent\textbf{Vrishti Singh} is with VIT Bhopal University, Madhya Pradesh, India. Her research interests include RAG security, prompt-injection defense, cyber deception, and digital forensics (e-mail: vrishti.23mei10074@vitbhopal.ac.in).
+\begin{IEEEbiographynophoto}{Vrishti Singh}
+is with VIT Bhopal University, Madhya Pradesh, India. Her research interests include RAG security, prompt-injection defense, cyber deception, and digital forensics.
+\end{IEEEbiographynophoto}
 
 \end{document}

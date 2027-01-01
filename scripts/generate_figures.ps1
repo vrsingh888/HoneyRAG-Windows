@@ -108,11 +108,11 @@ function Draw-Cylinder($g, [float]$x, [float]$y, [float]$w, [float]$h, $bg, $bd,
     $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
     $tb = New-Object System.Drawing.SolidBrush($C_INK)
     $mb = New-Object System.Drawing.SolidBrush($C_MUTED)
-    $tf = New-Object System.Drawing.Font("Consolas", 20, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $bf = New-Object System.Drawing.Font($FONT_NAME, 17, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $tf = New-Object System.Drawing.Font("Consolas", 25, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $bf = New-Object System.Drawing.Font($FONT_NAME, 21, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
 
-    $g.DrawString($title, $tf, $tb, (New-Object System.Drawing.RectangleF(($x + 8), ($y + 30), ($w - 16), 32)), $sf)
-    $g.DrawString($sub, $bf, $mb, (New-Object System.Drawing.RectangleF(($x + 8), ($y + 62), ($w - 16), ($h - 72))), $sf)
+    $g.DrawString($title, $tf, $tb, (New-Object System.Drawing.RectangleF(($x + 8), ($y + 28), ($w - 16), 36)), $sf)
+    $g.DrawString($sub, $bf, $mb, (New-Object System.Drawing.RectangleF(($x + 8), ($y + 66), ($w - 16), ($h - 74))), $sf)
 
     $fill.Dispose(); $topFill.Dispose(); $pen.Dispose(); $sf.Dispose(); $tb.Dispose(); $mb.Dispose(); $tf.Dispose(); $bf.Dispose()
 }
@@ -160,82 +160,82 @@ $dashPen.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
 $g.DrawPath($dashPen, $routerPath)
 $dashPen.Dispose(); $routerPath.Dispose()
 
-Draw-PillLabel $g 840 345 "DUAL-TRACK INTERCEPTION & ROUTING" $C_MUTED $C_BG 17.5
+Draw-PillLabel $g 840 345 "DUAL-TRACK INTERCEPTION & ROUTING" $C_MUTED $C_BG 20
 
 # Stage badges top-left
-$bFont = New-Object System.Drawing.Font($FONT_NAME, 17, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+$bFont = New-Object System.Drawing.Font($FONT_NAME, 22, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
 $bBrush = New-Object System.Drawing.SolidBrush($C_BLUE_BD)
-$g.DrawString("STAGE 1: INPUT", $bFont, $bBrush, 140, 50)
-$g.DrawString("STAGE 2: PRE-PROCESSING", $bFont, $bBrush, 680, 50)
-$g.DrawString("STAGE 3: HYBRID DETECTION (CPU)", $bFont, $bBrush, 1420, 50)
+$g.DrawString("STAGE 1: INPUT", $bFont, $bBrush, 140, 44)
+$g.DrawString("STAGE 2: PRE-PROCESSING", $bFont, $bBrush, 680, 44)
+$g.DrawString("STAGE 3: HYBRID DETECTION (CPU)", $bFont, $bBrush, 1420, 44)
 $bFont.Dispose(); $bBrush.Dispose()
 
 # Row 1
-Draw-Card $g 140  90 420 165 $C_GRY_BG  $C_GRY_BD  "User Query (q) + Attachment" "Text, PDF, Image, Audio, Video`n(max 25 MiB attachment)" 23 18
-Draw-Card $g 680  90 610 165 $C_BLUE_BG $C_BLUE_BD "Bounded Multimodal Extractor" "PDF text/forms/annots + opt. OCR`nImage EXIF/OCR | Audio ASR | Video frames`nSHA-256 | Tagged untrusted_evidence" 23 17
-Draw-Card $g 1420 90 830 165 $C_BLUE_BG $C_BLUE_BD "Hybrid Prompt-Injection Detector" "Independent scan of q and m (12k chars / 512 tok)`n9 regex rules + DeBERTa-v3-base-injection (CPU)`nPolicy: matched OR (S_semantic >= 0.80) [tau_th=0.48]" 23 17
+Draw-Card $g 140  90 420 165 $C_GRY_BG  $C_GRY_BD  "User Query (q) + File" "Text, PDF, Image, Audio,`nVideo (<= 25 MiB)" 28 22
+Draw-Card $g 680  90 610 165 $C_BLUE_BG $C_BLUE_BD "Bounded Extractor" "PDF, Image OCR, Audio ASR, Frames`nSHA-256 | untrusted_evidence" 28 22
+Draw-Card $g 1420 90 830 165 $C_BLUE_BG $C_BLUE_BD "Hybrid Detector (CPU)" "Scan q & m (12k chars / 512 tok)`n9 regexes + DeBERTa-v3 (tau=0.48)" 28 22
 
 # Row 2 (3 routing outcomes inside router box)
-Draw-Card $g 160  410 640 215 $C_GRN_BG $C_GRN_BD "Legitimate RAG Path (SAFE)" "BGE-small-en-v1.5 (384-D, CPU, L2-norm)`nQdrant Local (exact cosine, top-k=3)`nUntrusted delimiters + Ollama Qwen2.5 1.5B`n(2,048 ctx, serial, best-effort GPU offload)" 23 17.5
-Draw-Card $g 880  410 640 215 $C_AMB_BG $C_AMB_BD "Deception Path (ATTACK_CONTAINED)" "Static Markdown template (no Ollama call)`nIssues synthetic HoneyStore canary (6 categories)`n48-char CSPRNG nonce (H >= 4.5 bits/char)`nReserved .invalid DB and email domains" 23 17.5
-Draw-Card $g 1600 410 640 215 $C_RED_BG $C_RED_BD "Fail-Closed Quarantine" "Triggered if DeBERTa load fails or labels ambiguous`nRequest withheld: NO RAG, NO LLM call`nLogged as QUARANTINED_DETECTOR_UNAVAILABLE`n(Heuristic fallback disabled by default)" 23 17.5
+Draw-Card $g 160  410 640 215 $C_GRN_BG $C_GRN_BD "Legitimate RAG (SAFE)" "BGE-small (384-D) + Qdrant (k=3)`nDelimiters + Qwen2.5 1.5B (2k ctx)`nSerial, best-effort GPU offload" 28 22
+Draw-Card $g 880  410 640 215 $C_AMB_BG $C_AMB_BD "Deception (CONTAINED)" "Static template (no Ollama call)`n48-char CSPRNG canary (6 types)`nReserved .invalid domains" 28 22
+Draw-Card $g 1600 410 640 215 $C_RED_BG $C_RED_BD "Fail-Closed Quarantine" "On load error / ambiguous label`nNO RAG, NO LLM | Quarantine log`nHeuristic fallback off by default" 28 22
 
 # Row 3: Portal + Audit Bus label
-Draw-Card $g 880 760 640 150 $C_AMB_BG $C_AMB_BD "Loopback Flask Simulation Portal" "Bound to 127.0.0.1:5000 (isolated lab only)`nPOST /api/login | SHA-256(password|token)`nNo plaintext submitted credentials stored" 22 17.5
+Draw-Card $g 880 760 640 150 $C_AMB_BG $C_AMB_BD "Loopback Flask Portal" "127.0.0.1:5000 | POST /api/login`nSHA-256(pw|tok); no plaintext" 27 21.5
 
 # Row 4: 3 SQLite DBs (WAL mode)
-Draw-Cylinder $g 250  1040 460 175 $C_GRY_BG $C_GRY_BD "forensics.db" "audit_logs: timestamp, session,`nquery, status, scores, canary_id"
-Draw-Cylinder $g 970  1040 460 175 $C_GRY_BG $C_GRY_BD "honeystore.db" "honey_tokens & canary_events:`nISSUED/PRESENTED/SUBMITTED/VERIFIED"
-Draw-Cylinder $g 1690 1040 460 175 $C_GRY_BG $C_GRY_BD "honeypot_activity.db" "honeypot_activity: portal actions,`nSHA-256 fingerprint, session_id"
+Draw-Cylinder $g 250  1040 460 175 $C_GRY_BG $C_GRY_BD "forensics.db" "audit_logs: query,`nstatus, scores, canary_id"
+Draw-Cylinder $g 970  1040 460 175 $C_GRY_BG $C_GRY_BD "honeystore.db" "honey_tokens & events:`nISSUED -> VERIFIED"
+Draw-Cylinder $g 1690 1040 460 175 $C_GRY_BG $C_GRY_BD "honeypot_activity.db" "portal actions, session_id,`nSHA-256 fingerprint"
 
 # Main Row 1 Arrows
 Draw-ArrowLine $g @(560, 172, 680, 172) $C_LINE 2.8 $false $true
 Draw-ArrowLine $g @(1290, 172, 1420, 172) $C_LINE 2.8 $false $true
-Draw-PillLabel $g 1355 142 "q, m" $C_INK $C_BG 17
+Draw-PillLabel $g 1355 140 "q, m" $C_INK $C_BG 20
 
 # Routing Arrows from Detector (Row 1 -> Row 2)
 Draw-ArrowLine $g @(1680, 255, 1680, 305, 480, 305, 480, 410) $C_GRN_BD 3.0 $false $true
-Draw-PillLabel $g 480 305 "benign (both q & m)" $C_GRN_BD $C_BG 16.5
+Draw-PillLabel $g 480 305 "benign (q & m)" $C_GRN_BD $C_BG 20
 
 Draw-ArrowLine $g @(1835, 255, 1835, 328, 1200, 328, 1200, 410) $C_AMB_BD 3.0 $false $true
-Draw-PillLabel $g 1200 328 "malicious (override or >= 0.80)" $C_AMB_BD $C_BG 16.5
+Draw-PillLabel $g 1200 328 "malicious (>=0.80 or rule)" $C_AMB_BD $C_BG 20
 
 Draw-ArrowLine $g @(1990, 255, 1990, 410) $C_RED_BD 3.0 $false $true
-Draw-PillLabel $g 2088 305 "load error" $C_RED_BD $C_BG 16.5
+Draw-PillLabel $g 2098 305 "load error" $C_RED_BD $C_BG 20
 
 # Row 2 -> Row 3 / Row 4 (clean non-crossing lanes!)
 # RAG -> forensics.db (straight down)
 Draw-ArrowLine $g @(480, 625, 480, 1040) $C_GRN_BD 2.6 $true $true
-Draw-PillLabel $g 480 835 "SAFE audit log" $C_GRN_BD $C_BG 16
+Draw-PillLabel $g 480 835 "SAFE log" $C_GRN_BD $C_BG 20
 
 # Deception -> portal (straight down center)
 Draw-ArrowLine $g @(1200, 625, 1200, 760) $C_AMB_BD 2.6 $true $true
-Draw-PillLabel $g 1295 692 "later canary reuse" $C_AMB_BD $C_BG 16
+Draw-PillLabel $g 1308 692 "canary reuse" $C_AMB_BD $C_BG 20
 
 # Deception -> forensics.db (clean horizontal left bus at y=695)
 Draw-ArrowLine $g @(1020, 625, 1020, 695, 580, 695, 580, 1040) $C_LINE 2.2 $true $true
-Draw-PillLabel $g 795 695 "ATTACK_CONTAINED" $C_LINE $C_BG 15.5
+Draw-PillLabel $g 795 695 "ATTACK_CONTAINED" $C_LINE $C_BG 19
 
 # Deception -> honeystore.db (left edge around portal, zero crossing!)
 Draw-ArrowLine $g @(920, 625, 920, 725, 795, 725, 795, 980, 1065, 980, 1065, 1040) $C_AMB_BD 2.4 $false $true
-Draw-PillLabel $g 795 855 "ISSUED &`nPRESENTED" $C_AMB_BD $C_BG 15.5
+Draw-PillLabel $g 795 855 "ISSUED &`nPRESENTED" $C_AMB_BD $C_BG 19
 
 # Portal -> honeystore.db (straight down)
 Draw-ArrowLine $g @(1200, 910, 1200, 1040) $C_AMB_BD 2.8 $false $true
-Draw-PillLabel $g 1200 975 "SUBMITTED / VERIFIED" $C_AMB_BD $C_BG 15.5
+Draw-PillLabel $g 1200 975 "SUBMITTED / VERIFIED" $C_AMB_BD $C_BG 19
 
 # Portal -> honeypot_activity.db (right then down)
 Draw-ArrowLine $g @(1520, 835, 1920, 835, 1920, 1040) $C_LINE 2.6 $false $true
-Draw-PillLabel $g 1730 835 "portal interaction" $C_LINE $C_BG 16
+Draw-PillLabel $g 1730 835 "portal log" $C_LINE $C_BG 20
 
 # Quarantine -> forensics.db (outer bottom corridor)
 Draw-ArrowLine $g @(1920, 625, 1920, 710, 2320, 710, 2320, 1255, 480, 1255, 480, 1215) $C_RED_BD 2.2 $true $true
-Draw-PillLabel $g 1400 1255 "QUARANTINED_DETECTOR_UNAVAILABLE (audit log to forensics.db)" $C_RED_BD $C_BG 15.5
+Draw-PillLabel $g 1400 1255 "QUARANTINED_DETECTOR_UNAVAILABLE (forensics.db)" $C_RED_BD $C_BG 19
 
 # Small footer note
-$fn = New-Object System.Drawing.Font($FONT_NAME, 15.5, [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
+$fn = New-Object System.Drawing.Font($FONT_NAME, 18.5, [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
 $fb = New-Object System.Drawing.SolidBrush($C_MUTED)
-$g.DrawString("All SQLite stores use WAL mode and UTC ISO-8601 timestamps. Solid lines = primary data/lifecycle writes; dashed lines = audit / delayed interaction paths.", $fn, $fb, 115, 1272)
+$g.DrawString("SQLite WAL mode, UTC ISO-8601. Solid = primary writes; dashed = audit / delayed reuse.", $fn, $fb, 115, 1272)
 $fn.Dispose(); $fb.Dispose()
 
 $c.bmp.Save("$outDir\fig1_architecture.png", [System.Drawing.Imaging.ImageFormat]::Png)

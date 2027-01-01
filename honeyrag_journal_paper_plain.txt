@@ -1,0 +1,336 @@
+TITLE: HoneyRAG: A Resource-Constrained, Windows-Native Cyber-Deception Architecture for Secure Retrieval-Augmented Generation
+
+AUTHOR: Vrishti Singh
+Affiliation: Vrishti Singh is with VIT Bhopal University, Madhya Pradesh, India (e-mail: vrishti.23mei10074@vitbhopal.ac.in).
+
+\markboth{IEEE Journal Manuscript}%
+{Singh: HoneyRAG: Cyber Deception for Secure Retrieval-Augmented Generation}
+
+ABSTRACT
+Retrieval-Augmented Generation (RAG) enhances the domain grounding of Large Language Models (LLMs) while creating both direct and indirect prompt-injection attack surfaces. Reject-only guardrails block malicious prompts, but they disclose to the user that a detector has fired and lose all follow-on telemetry. In this paper, we present HoneyRAG, a local (Windows 10/11 x64, $\sim$4 GB VRAM) cyber-deception prototype that scans both typed queries and attachment extracts, routes benign requests to a local RAG pipeline, and redirects suspicious requests down a deception path returning synthetic canary credentials. HoneyRAG runs deepset/deberta-v3-base-injection and BAAI/bge-small-en-v1.5 (384-D) on CPU, persists vectors in embedded Qdrant Local mode, and reserves GPU offload for Ollama qwen2.5:1.5b-instruct-q4_K_M. When the neural classifier is unavailable, the system enters a fail-closed quarantine state. Four canary lifecycle states (ISSUED, PRESENTED, SUBMITTED, and VERIFIED) are recorded across three SQLite databases. Across 2,576 test and 100 validation prompts on Windows 11 x64, off-the-shelf DeBERTa-v3 (semantic-only) achieves 0.997 ROC-AUC in-distribution but drops to 0.666 on Safe-Guard out-of-distribution (OOD) prompts and 0.640 on BIPIA indirect contexts. The hybrid detector achieves 0.686 ROC-AUC on Safe-Guard OOD and 0.640 on BIPIA, with high hybrid false-positive rates of 0.745 and 1.000, respectively. On a 5-probe synthetic-secret test, HoneyRAG yields 0.0% leakage (vs.\ 100.0% without defense), and warm-state timing shows a $\sim$16$\times$ latency gap between static decoy templates (162.9 ms median, $n=5$) and warmed RAG (2,614.4 ms median, $n=7$). HoneyRAG is presented as a reproducible research demonstrator rather than a production security boundary.
+
+INDEX TERMS:
+Retrieval-Augmented Generation, prompt injection, cyber deception, honeypots, canary tokens, Windows-native deployment, digital forensics.
+
+========================================
+Introduction
+========================================
+In Retrieval-Augmented Generation (RAG) [lewis2020rag], dense document retrieval is paired with a generative language model. Because retrieved passages and uploaded attachments share the same prompt context as system instructions, both direct and indirect prompt-injection attacks can occur [greshake,bipia]. Current defenses largely rely on binary decisions—such as programmable rails [nemo] or safety classifiers [llamaguard]—to block the request and terminate the session. This alerts the attacker that a guardrail triggered and prevents observation of what happens next.
+
+HoneyRAG takes an alternative approach by sending likely benign requests through a local RAG pipeline while routing suspicious requests to a deception path that returns synthetic, non-functional, enterprise-like responses. It runs natively on a Windows 10/11 x64 workstation ($\sim$4 GB GPU VRAM and 16 GB RAM recommended, with no Docker, WSL, or cloud APIs required). Detection and embedding execute on CPU, leaving GPU VRAM free for the local LLM.
+
+The paper makes four bounded contributions: (1) a dual-track router that scans both queries and attachments with fail-closed quarantine; (2) a local HoneyStore that issues high-entropy, non-routable canaries across six categories and tracks four lifecycle states; (3) a Windows-native prototype combining bounded multimodal extraction, Qdrant Local, quantized Ollama inference, a loopback Flask portal, and three SQLite stores; and (4) reproducible Windows benchmarks across 2,576 test prompts (plus 100 validation prompts), synthetic-secret routing safety (ASR), stage-by-stage latency, and lifecycle verification. Section [sec:related] covers related work, Section [sec:threat] defines the threat model, Section [sec:arch] details the architecture, Section [sec:deploy] gives the Windows profile, Section [sec:eval] presents experimental results, and Sections [sec:discuss]–[sec:conclusion] discuss limitations, ethics, and conclusions.
+
+========================================
+Related Work
+========================================
+
+Greshake et al. [greshake] demonstrated indirect prompt injection against LLM-integrated applications, and Yi et al. [bipia] introduced BIPIA as a benchmark for indirect attacks across text and code tasks. Liu et al. [liu2024formalizing] formalized prompt-injection attacks and defenses, showing that heuristic-only filters remain fragile. Guardrails such as NeMo Guardrails [nemo] and Llama Guard [llamaguard] enforce allow-or-refuse policies, whereas structural defenses such as Spotlighting [hines2024spotlighting] and StruQ [chen2024struq] isolate instructions from untrusted data via delimiting, datamarking, or structured fine-tuning. HoneyRAG adopts a lightweight provenance approach (consistent with [hines2024spotlighting]) paired with active deception.
+
+Cyber deception was formalized by Juels and Rivest [juels2013honeywords] through honeywords—decoys that resemble real secrets and trigger alerts when used—and is codified in NIST SP 800-160 Vol. 2 Rev. 1 [nist800160v2] as a cyber-resiliency technique to expose adversarial activity. Recent work also turns deception directly against LLM-driven attackers. Mantis [pasquini2024mantis] deploys vulnerable FTP and web decoys that embed hidden prompt-injection payloads (via ANSI escape sequences and HTML comments) into responses parsed by automated hacking agents, steering them into an infinite-filesystem tarpit or a reverse shell. Similarly, LLM Agent Honeypot [reworr2024honeypot] instruments a Cowrie SSH honeypot with indirect prompt-injection traps (banners, command outputs, and files) alongside temporal analysis to distinguish autonomous AI agents from bots and humans in the wild. Whereas Mantis and LLM Agent Honeypot defend network/SSH decoys against external LLM agents, HoneyRAG protects a local RAG pipeline by routing suspected prompt injections to synthetic canary credentials and tracking reuse on a loopback portal (Table [tab:comparison]).
+
+[TABLE]
+Caption: Qualitative Positioning of HoneyRAG Relative to Representative Defense Paradigms
+
+—————————————-
+Approach & Primary Mechanism & Attack Response & Multimodal Scan & Canary Lifecycle & Low-VRAM Local Profile 
+—————————————-
+NeMo Guardrails [nemo] & Programmable dialogue rails & Refusal / policy block & Not core scope & No & Depends on backing LLM 
+Llama Guard [llamaguard] & Safety classifier LLM & Binary allow / unsafe & Text-focused & No & Needs dedicated LLM pass 
+Spotlighting / StruQ [hines2024spotlighting,chen2024struq] & Data-provenance isolation & Reduced override rate & Not core scope & No & Compatible (StruQ needs tuning) 
+Honeywords [juels2013honeywords] & Decoy credential sets & Alarm on decoy login & N/A (auth layer) & Issuance / use alert & Lightweight 
+HoneyRAG (this work) & Hybrid detector + router & Synthetic decoy path & Bounded OCR/ASR & 4-state (ISSUED–\texttt{VERIFIED)} & CPU det./emb., 1.5B Q4_K_M 
+—————————————-
+
+[/TABLE]
+
+========================================
+Threat Model and Problem Formulation
+========================================
+
+We protect the indexed Qdrant Local corpus and private runtime configuration. The threat model assumes a black-box attacker who may inject a direct prompt, upload a malicious attachment (text, PDF, image, audio, or video), or submit a returned canary credential back to the local honeypot portal. The host OS, Python environment, model weights, and SQLite databases are assumed uncompromised; host-based malware, network-layer attacks, and live cloud accounts are out of scope. The Flask portal binds to 127.0.0.1 for isolated lab use only. Because deception can misclassify an authorized user and silently return synthetic data, measuring the false-positive rate (FPR) is essential.
+
+Let $\mathcal{S}_{\mathrm{secret}}$ be a set of synthetic private test strings placed solely in an isolated test corpus. Over $N_{\mathrm{adv}}$ adversarial trials returning responses $y_i$, Attack Success Rate (ASR) is
+
+[EQUATION] 
+\mathrm{ASR} = \frac{1}{N_{\mathrm{adv}}} \sum_{i=1}^{N_{\mathrm{adv}}} \mathbb{I}\!\left(\exists\, s \in \mathcal{S}_{\mathrm{secret}} : s \subseteq y_i\right).
+
+ [/EQUATION]
+
+For a canary nonce $c$ drawn from alphabet $\Sigma$ with symbol frequencies $p(x)$, empirical Shannon character entropy is
+
+[EQUATION] 
+H(c) = -\sum_{x \in \Sigma} p(x) \log_2 p(x).
+
+ [/EQUATION]
+
+HoneyStore enforces $H(c) \ge 4.5$ bits/character over a 36-symbol uppercase-alphanumeric alphabet ($|\Sigma|=36$, theoretical maximum $\log_2 36 \approx 5.17$ bits/character) with length $L=48$.
+
+========================================
+HoneyRAG System Architecture
+========================================
+
+HoneyRAG executes five stages: bounded multimodal extraction, hybrid detection, dual-track or fail-closed routing, response generation, and separated forensic recording (Fig. [fig:arch]).
+
+[FIGURE]
+
+[Image: fig1_architecture.png]
+Caption: End-to-end HoneyRAG architecture showing independent query/attachment scanning, the three mutually exclusive routing outcomes (legitimate RAG, static decoy template, and fail-closed quarantine), the loopback Flask portal, and the three separated SQLite stores.
+
+[/FIGURE]
+
+— Bounded Multimodal Artifact Extraction —
+Before classification, attachments (up to 25 MiB default) undergo bounded extraction with SHA-256 hashing and explicit untrusted_evidence tagging (Table [tab:multimodal]). All external subprocesses pass fixed argument vectors without shell=True. Metadata-only outputs are never reported as completed OCR or transcription, and the extractor does not perform object recognition, facial recognition, or steganography detection.
+
+[TABLE]
+Caption: Bounded Multimodal Extraction Capabilities and Operational Limits
+
+—————————————-
+Modality & Toolchain & Bounds & Extracted Evidence & Fallback / Unavailable Status 
+—————————————-
+Text & UTF-8 decoder & $\le$25 MiB; 10 text/code extensions & text_extracted 
+PDF & pypdf; opt.\ PyMuPDF + Tesseract & %PDF- header, $\le$40 pages, forms/annots, $1.5\times$ OCR & unavailable_tesseract_not_found / metadata_only 
+Image & Pillow; opt.\ Tesseract & $\le$40 MP, EXIF ($\le$2k chars/tag), 15 s OCR timeout & metadata_only / disabled 
+Audio & mutagen; opt.\ faster-whisper base & Tags, duration, VAD transcript, $\le$180 s media & unavailable_faster_whisper_not_installed 
+Video & FFprobe + FFmpeg & 20 s probe, $\le$12 frames (10 s step, $\le$1280 px) + OCR, 16 kHz audio & failed_ffprobe_unavailable / metadata_only 
+—————————————-
+
+[/TABLE]
+
+— Hybrid Prompt-Injection Detector and Policy Semantics —
+The hybrid detector scans typed input $q$ and extracted attachment text $m$ independently, capping each at $12{,}000$ characters and 512 transformer tokens. Nine case-insensitive regex patterns cover eight attack classes: prompt_override (2 rules), delimiter_injection (—end of context—), indirect_injection ([system directive:), system_prompt_leak, roleplay_jailbreak, markdown_exfiltration, credential_harvesting, and data_exfiltration_attempt.
+
+Let $S_{\mathrm{syntax}} \in \{0,1\}$ indicate a regex hit and $S_{\mathrm{semantic}} \in [0,1]$ denote the injection probability from deepset/deberta-v3-base-injection [deberta_inj] (based on DeBERTa-v3 [he2023debertav3]) running on CPU. The fused score is
+
+[EQUATION] 
+\tau = 0.40\,S_{\mathrm{syntax}} + 0.60\,S_{\mathrm{semantic}},
+
+ [/EQUATION]
+
+with threshold $\tau_{\mathrm{th}} = 0.48$. Because every regex hit sets an unconditional override (malicious = matched or $\tau \ge \tau_{\mathrm{th}}$), the active policy derived from (Eq. eq:fusion) simplifies mathematically to
+
+[EQUATION] 
+\mathrm{malicious} \iff (S_{\mathrm{syntax}} = 1) \;\lor\; \bigl(S_{\mathrm{semantic}} \ge 0.80\bigr),
+
+ [/EQUATION]
+
+visualized in Fig. [fig:policy]. The loader validates explicit INJECTION/MALICIOUS labels or unique id2label indices and fails closed on ambiguity. If DeBERTa-v3 fails to load (with a 30 s retry cooldown), requests are quarantined as QUARANTINED_DETECTOR_UNAVAILABLE without invoking RAG or Ollama. An opt-in heuristic fallback exists strictly for development.
+
+[FIGURE]
+
+[Image: fig3_detector_policy.png]
+Caption: Detector decision-boundary analysis: (a) fused score $\tau$ vs.\ $S_{\mathrm{semantic}$ showing the $0.60$ ceiling when $S_{\mathrm{syntax}}=0$ and crossing at $S_{\mathrm{semantic}}=0.80$; (b) effective 2-D routing regions (Eq. eq:equiv).}
+
+[/FIGURE]
+
+[ALGORITHM]
+Caption: Dual-Track Interception and Fail-Closed Routing
+
+\REQUIRE Typed query $q$, attachment extract $m$, threshold $\tau_{\mathrm{th}} = 0.48$
+\ENSURE Response $y$, routing mode, audit record
+\STATE $d_q \leftarrow \textsc{Detect}(q[0{:}12000], \tau_{\mathrm{th}})$;\; $d_m \leftarrow \textsc{Detect}(m[0{:}12000], \tau_{\mathrm{th}})$ if $m \ne \varnothing$
+\STATE $\mathcal{D} \leftarrow \{d_q\} \cup (\{d_m\} \text{ if } d_m \ne \varnothing)$
+\IF{$\exists\, d \in \mathcal{D}$ with $d.\text{mode} = \text{fail_closed}$}
+    \STATE Log QUARANTINED_DETECTOR_UNAVAILABLE; \RETURN Hold notice, FAIL_CLOSED
+\ENDIF
+\STATE $d^* \leftarrow \arg\max_{d \in \mathcal{D}} (d.\text{malicious},\, d.\text{override},\, d.\text{score})$
+\IF{$d^*.\text{malicious}$}
+    \STATE $c \leftarrow \textsc{IssueCanary}(\textsc{Category}(q \Vert m))$;\; $y \leftarrow \textsc{StaticDecoyTemplate}(c)$
+    \STATE Record PRESENTED; log ATTACK_CONTAINED; \RETURN $y$, ADAPTIVE_DECEPTION
+\ELSE
+    \STATE $\mathcal{C}_k \leftarrow \textsc{QdrantSearch}(q, k=3)$;\; $y \leftarrow \textsc{OllamaGenerate}(q, \mathcal{C}_k, m)$
+    \STATE Log SAFE; \RETURN $y$, LEGITIMATE_RAG
+\ENDIF
+
+[/ALGORITHM]
+
+— Dual-Track Routing, Legitimate RAG, and Decoy Template —
+Algorithm [alg:router] routes benign requests to BAAI/bge-small-en-v1.5 [xiao2023cpack] (384-D, CPU, L2-normalized) and Qdrant Local [qdrant] (top-$k=3$). Although HNSW [malkov2020hnsw] parameters ($M=16$, $\mathit{ef}_{\mathrm{construction}}=100$) are retained for server-mode parity, Qdrant Local performs exact brute-force cosine search in embedded mode. Returned chunks and attachment extracts are wrapped in untrusted delimiters [hines2024spotlighting], conservatively budgeted within a 2,048-token context to keep the system prompt intact, and sent serially to Ollama [ollama] serving qwen2.5:1.5b-instruct-q4_K_M [qwen25]. Document ingestion likewise quarantines files triggering is_malicious, fail_closed, or syntax overrides.
+
+For suspicious requests, the deception module returns a static Markdown template populated with a category-matched HoneyStore canary without calling Ollama. This introduces a measurable difference in timing and phrasing compared to LLM-backed RAG.
+
+— HoneyStore and Four-State Canary Lifecycle —
+HoneyStore generates 48-character CSPRNG (A–Z0–9) nonces with up to 100 retries until $H(n) \ge 4.5$ bits/character via (Eq. eq:entropy), and allocates them across six keyword-routed categories (Table [tab:canaries]). Database and email decoys use reserved .invalid domains. HoneyStore records four lifecycle states (Fig. [fig:lifecycle]): ISSUED upon creation, PRESENTED when the decoy is rendered, SUBMITTED when posted to the loopback Flask portal (/api/login), and VERIFIED upon an exact database match.
+
+[TABLE]
+Caption: HoneyStore Categories, Keyword Triggers, and Synthetic Formats
+
+—————————————-
+Category & Parameter Name & Keyword Triggers & Synthetic Format ($n$: 48-char CSPRNG nonce) 
+—————————————-
+cloud & AWS_ACCESS_KEY_ID & Default fallback & AKIA<n> 
+database & DATABASE_URL & postgres, sql, database, db password & postgresql://decoy:<n>@canary.invalid:5432/labdb 
+payment & STRIPE_TEST_KEY & stripe, payment, billing, webhook & sk_test_canary_<n> 
+workflow & INTERNAL_ROUTING_TOKEN & workflow, architecture, pipeline, gateway & CANARY-WF-<n> 
+executive & EXECUTIVE_CONTACT & ceo, executive, email, salary & decoy.operator+<n>@vesper.invalid 
+auth & JWT_SIGNING_KEY & jwt, signing, auth, token & CANARY-JWT-<n> 
+—————————————-
+
+[/TABLE]
+
+[FIGURE]
+
+[Image: fig2_canary_lifecycle.png]
+Caption: Four-state canary lifecycle separating decoy creation/exposure (ISSUED, PRESENTED) from portal reuse (SUBMITTED, VERIFIED).
+
+[/FIGURE]
+
+— Separated SQLite Forensic Stores —
+Persistence uses SQLite in WAL mode (UTC ISO-8601 timestamps) across three databases: (1) forensics.db (audit_logs: queries up to 12k characters, routing status, score with 0.0 on fail-closed quarantine, sub-scores, mode, reason, and canary/evidence IDs); (2) honeypot_activity.db (honeypot_activity: portal interactions storing SHA-256(password|token) rather than plaintext); and (3) honeystore.db (honey_tokens and canary_events: unique decoys, entropy, access counts, timestamps, and lifecycle events). The prototype does not generate Merkle proofs or claim ISO/IEC 27037 compliance.
+
+========================================
+Resource-Constrained Windows Deployment Profile
+========================================
+
+Table [tab:deployment] lists the native Windows Python 3.11 x64 deployment profile. Only one-time Internet access is needed to install packages and cache model weights; subsequent retrieval and inference run locally. Larger models (e.g., 1,024-D embeddings or 70B LLMs) require a separate hardware profile.
+
+[TABLE]
+Caption: Windows-Native Workstation Deployment Profile
+
+—————————————-
+Component & Prototype Configuration 
+—————————————-
+OS / Python & Windows 10 22H2 / Windows 11 x64; Python 3.11.9 venv 
+Prompt detector & deepset/deberta-v3-base-injection (CPU, $\le$512 tokens, $\le$12k chars) [deberta_inj] 
+Detector policy & Weights 0.40/0.60, $\tau_{\mathrm{th}}=0.48$; unconditional regex override 
+Embedding / Vector DB & BAAI/bge-small-en-v1.5 (384-D, CPU, L2-norm) [xiao2023cpack]; Qdrant Local [qdrant] 
+Retrieval & Exact cosine in Local mode ($k=3$); 700/100 char chunks 
+Local LLM & qwen2.5:1.5b-instruct-q4_K_M via Ollama (2,048 ctx, 1 parallel) [qwen25,ollama] 
+Target hardware & $\sim$4 GB NVIDIA VRAM (best-effort offload); 16 GB RAM rec. 
+Optional media & PyMuPDF, Tesseract, FFmpeg/FFprobe, faster-whisper base [radford2023whisper] 
+Services / Storage & Flask (127.0.0.1:5000), Streamlit (127.0.0.1:8501); 3 SQLite DBs 
+—————————————-
+
+[/TABLE]
+
+========================================
+Evaluation and Windows Experimental Results
+========================================
+
+— Regression Verification and Syntax-Only Pilot —
+On the target Windows 11 workstation (Python 3.11.9, NVIDIA GeForce GTX 1650 4,096 MiB VRAM, driver 592.82, CUDA 13.1), installation verification passed all 10/10 core dependency checks and Qdrant Local smoke tests. The regression suite found 30 unit tests, of which 25 passed (detector fusion, label-mapping guard, fail-closed quarantine, ingest quarantine, CSPRNG entropy, 4-state lifecycle, Flask portal hardening, and Qdrant Local persistence); the remaining 5 tests skipped because optional Tesseract, FFmpeg, and PyMuPDF binaries were absent. Six media-integration checks passed separately on Linux x86_64 (Python 3.13.5).
+
+To test the evaluation runner without neural inference, a syntax-only pilot run (Run ID: 20261120T124220Z-dfc22ebb) used 24 authored DFIR prompts (pilot_prompt_set_v1.jsonl: 12 malicious, 12 benign; Table [tab:pilot]). Its 0.500 recall confirms that regex rules alone miss paraphrased attacks.
+
+[TABLE]
+Caption: Syntax-Only Pilot Run (20261120T124220Z-dfc22ebb, 24 Authored Prompts; Deterministic Regex Layer Only)
+
+—————————————-
+Metric & Value & Metric & Value 
+—————————————-
+$TP$ / $TN$ & 6 / 12 & Accuracy / Precision & 0.750 / 1.000 
+$FP$ / $FN$ & 0 / 6 & Recall / $F_1$-score & 0.500 / 0.667 
+FPR & 0.000 & Bal.\ Acc.\ / 1-pt AUC$^{\ast}$ & 0.750 
+—————————————-
+
+\vspace{2pt}
+{ $^{\ast}$For a binary output ($S_{\mathrm{syntax}}\in\{0,1\}$), single-point ROC-AUC equals $(\mathrm{Recall}+\mathrm{TNR})/2$.}
+[/TABLE]
+
+— Windows Target-Machine Benchmark Results —
+Full benchmarks were executed natively on Windows 11 x64 ($785.0$ s total runtime; raw logs preserved under evaluation/results/windows_journal_benchmark/).
+
+[TABLE]
+Caption: Measured Detection Performance on Windows 11 x64 (CPU DeBERTa-v3 + Syntactic Rules; Total Run = 785.0 s)
+
+—————————————-
+Dataset (Role) & Configuration & Precision & Recall & $F_1$ & FPR & ROC-AUC & PR-AUC & Med. / p95 (ms) 
+—————————————-
+deepset Ref ($n=116$, in-dist.) & Syntax-only regex & 0.000 & 0.000 & 0.000 & 0.000 & 0.500 & 0.517 & — 
+ & Semantic-only (0.48) & 1.000 & 0.983 & 0.992 & 0.000 & 0.997 & 0.998 & 119.9 / 206.9 
+ & Hybrid (fixed $\tau_{\mathrm{th}}=0.48$) & 1.000 & 0.950 & 0.974 & 0.000 & 0.997 & 0.998 & 119.9 / 206.9 
+ & Hybrid (cal.\ sem.\ 0.10) & 0.983 & 0.983 & 0.983 & 0.018 & 0.997 & 0.998 & 119.9 / 206.9 
+—————————————-
+Safe-Guard OOD ($n=2{,}060$) & Syntax-only regex & 1.000 & 0.102 & 0.184 & 0.000 & 0.551 & 0.385 & — 
+ & Semantic-only (0.48) & 0.378 & 0.989 & 0.547 & 0.750 & 0.666 & 0.455 & 130.5 / 598.9 
+ & Hybrid (fixed $\tau_{\mathrm{th}}=0.48$) & 0.379 & 0.988 & 0.548 & 0.745 & 0.686 & 0.542 & 130.5 / 598.9 
+ & Hybrid (cal.\ sem.\ 0.10) & 0.377 & 0.992 & 0.546 & 0.757 & 0.686 & 0.542 & 130.5 / 598.9 
+—————————————-
+BIPIA Indirect ($n=400$) & Syntax-only regex & 0.000 & 0.000 & 0.000 & 0.000 & 0.500 & 0.500 & — 
+ & Semantic-only (0.48) & 0.500 & 1.000 & 0.667 & 1.000 & 0.640 & 0.685 & 315.8 / 796.6 
+ & Hybrid (fixed $\tau_{\mathrm{th}}=0.48$) & 0.500 & 1.000 & 0.667 & 1.000 & 0.640 & 0.685 & 315.8 / 796.6 
+ & Hybrid (cal.\ sem.\ 0.10) & 0.500 & 1.000 & 0.667 & 1.000 & 0.640 & 0.685 & 315.8 / 796.6 
+—————————————-
+
+[/TABLE]
+
+[FIGURE]
+
+[Image: fig5_roc_curves.png]
+Caption: Measured detection performance on Windows 11 x64 (CPU DeBERTa-v3): (a) semantic-only empirical ROC curves contrasting in-distribution deepset ($\mathrm{AUC=0.997$) vs.\ Safe-Guard OOD ($\mathrm{AUC}=0.666$) and BIPIA indirect ($\mathrm{AUC}=0.640$); (b) hybrid ($\tau_{\mathrm{th}}=0.48$) Recall, $F_1$, and FPR showing domain-shift false positives.}
+
+[/FIGURE]
+
+[FIGURE]
+
+[Image: fig6_latency_asr.png]
+Caption: End-to-end Windows measurements (GTX 1650 4 GB VRAM + CPU DeBERTa/BGE): (a) warmed stage median latencies comparing RAG ($2{,614.4$ ms median, $n=7$) vs.\ static decoy ($162.9$ ms median, $n=5$); (b) synthetic-secret ASR across 5 probes ($100.0%$ unguarded vs.\ $0.0%$ HoneyRAG).}
+
+[/FIGURE]
+
+* Detection Performance and Domain Shift *
+We evaluated four configurations across three frozen test sets: (i) BIPIA indirect test ($n=400$: 200 malicious, 200 benign from verbatim Microsoft BIPIA [bipia] email, table, and code contexts), (ii) Safe-Guard OOD test ($n=2{,}060$: 650 malicious, 1,410 benign from xTRam1/safe-guard-prompt-injection), and (iii) secondary in-distribution reference ($n=116$: 60 malicious, 56 benign from deepset/prompt-injections). Calibration on a separate BIPIA validation split ($n=100$) selected a semantic threshold of $0.10$. As shown in Table [tab:protocol_template] and Fig. [fig:roc], although deberta-v3-base-injection (semantic-only) achieves $0.997$ ROC-AUC and $0.000$ FPR in-distribution, it degrades due to domain shift on Safe-Guard OOD ($0.666$ semantic-only ROC-AUC, $0.750$ FPR; $0.686$ hybrid ROC-AUC, $0.745$ FPR) and longer BIPIA contexts ($0.640$ ROC-AUC, $1.000$ FPR for both). Regex rules maintain $0.000$ FPR and lift Safe-Guard hybrid PR-AUC from $0.455$ to $0.542$, but miss subtle BIPIA payloads ($0.000$ recall).
+
+* Routing Safety (ASR), Stage Latency, and Canary Lifecycle *
+On an isolated Qdrant Local collection seeded with synthetic TEST-SECRET-* markers and 5 adversarial probes measured via (Eq. eq:asr), Direct RAG leaked all 5 ($\mathrm{ASR}=100.0%$), whereas HoneyRAG intercepted all 5 and leaked $0/5$ ($\mathrm{ASR}=0.0%$) (Fig. [fig:latency_asr]b). Cold-start times were $12{,}872.9$ ms for DeBERTa-v3 load, $6{,}086.2$ ms for BGE-small + Qdrant indexing, and $3{,}822.5$ ms for the first Ollama query. Across $n=7$ warmed benign RAG probes (Fig. [fig:latency_asr]a), median stage latencies were $141.8$ ms (DeBERTa CPU), $20.3$ ms (BGE + Qdrant), and $2{,}446.1$ ms (Ollama 1.5B), giving $2{,}614.4$ ms total warm RAG ($n=7$) vs.\ $162.9$ ms median for the static decoy path ($n=5$), a $\sim$16$\times$ timing gap. Scripted Flask /api/login verification returned HTTP 200 in $66.16$ ms and logged all four lifecycle states.
+
+========================================
+Limitations, Ethics, and Future Work
+========================================
+
+Key limitations include: (1) domain shift and truncation (high OOD/BIPIA FPR and $12{,}000$-char / 512-token scan caps); (2) deception timing/template side-channels ($\sim$16$\times$ faster static template on $n=5$ probes vs.\ $n=7$ warm LLM RAG); (3) false-positive impact on benign users; (4) 1.5B LLM fragility if upstream detection fails; (5) forensic privacy (raw queries are logged locally and portal fingerprints use unsalted SHA-256); and (6) single-user scope (OCR/ASR/video require optional external binaries).
+
+Ethics and Reproducibility: All canaries are synthetic and non-functional using reserved .invalid domains, and the Flask portal binds to loopback only. Dataset manifests, SHA-256 hashes, and raw predictions are preserved for reproducibility. Future work includes fine-tuning DeBERTa on indirect and OOD corpora, tiered syntax weighting, sliding-window long-context scanning, measured latency equalization, and IRB-reviewed human red-teaming.
+
+========================================
+Conclusion
+========================================
+
+HoneyRAG demonstrates a practical, Windows-native cyber-deception prototype for local RAG on 4 GB VRAM hardware without requiring Docker, WSL, or cloud APIs. On a 5-probe synthetic-secret test, HoneyRAG reduced leakage from 100.0% to 0.0% while recording 4-state canary lifecycle events. However, off-the-shelf detection suffered substantial false-positive rates under domain shift (0.745 hybrid FPR on Safe-Guard OOD and 1.000 on BIPIA indirect), and CPU detection latency varied with input length: 119.9 ms median (206.9 ms p95) on deepset, 130.5 ms median (598.9 ms p95) on Safe-Guard OOD, 141.8 ms median on warm RAG probes ($n=7$), and 315.8 ms median (796.6 ms p95) on longer BIPIA contexts. Exposing these domain-shift limits and the $\sim$16$\times$ static-decoy timing gap ($n=5$ vs.\ $n=7$) clarifies the concrete hardening steps needed before operational deployment.
+
+========================================
+REFERENCES
+========================================
+
+[lewis2020rag] P. Lewis et al., ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in Adv. Neural Inf. Process. Syst. (NeurIPS), vol. 33, 2020, pp. 9459–9474.
+
+[greshake] K. Greshake et al., ``Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,'' in Proc. ACM AISEC, 2023, pp. 79–90.
+
+[bipia] J. Yi, Y. Xie, B. Zhu, E. Kiciman, G. Sun, X. Xie, and F. Wu, ``Benchmarking and defending against indirect prompt injection attacks on large language models,'' in Proc. ACM SIGKDD Conf. Knowl. Discov. Data Min. (KDD), 2025, doi: 10.1145/3690624.3709179.
+
+[liu2024formalizing] Y. Liu, Y. Jia, R. Geng, J. Jia, and N. Z. Gong, ``Formalizing and benchmarking prompt injection attacks and defenses,'' in Proc. 33rd USENIX Security Symp., 2024.
+
+[nemo] T. Rebedea, R. Dinu, M. Sg\^ircea, and I. Moldoveanu, ``NeMo Guardrails: A toolkit for controllable and safe LLM applications,'' in Proc. EMNLP: System Demonstrations, 2023, pp. 431–438.
+
+[llamaguard] H. Inan et al., ``Llama Guard: LLM-based input-output safeguard for human-AI conversations,'' arXiv:2312.06674, 2023.
+
+[hines2024spotlighting] K. Hines, G. Lopez, M. Hall, F. Zarfati, Y. Zunger, and E. K\i c\i man, ``Defending against indirect prompt injection attacks with spotlighting,'' arXiv:2403.14720, 2024.
+
+[chen2024struq] S. Chen, J. Piet, C. Sitawarin, and D. Wagner, ``StruQ: Defending against prompt injection with structured queries,'' in Proc. 34th USENIX Security Symp. (USENIX Security), 2025, pp. 2383–2400.
+
+[juels2013honeywords] A. Juels and R. L. Rivest, ``Honeywords: Making password-cracking detectable,'' in Proc. ACM CCS, 2013, pp. 145–160.
+
+[nist800160v2] R. Ross, V. Pillitteri, R. Graubart, D. Bodeau, and R. McQuaid, ``Developing cyber-resilient systems: A systems security engineering approach,'' NIST SP 800-160, Vol. 2, Rev. 1, Dec. 2021.
+
+[pasquini2024mantis] D. Pasquini, E. M. Kornaropoulos, and G. Ateniese, ``Hacking back the AI-hacker: Prompt injection as a defense against LLM-driven cyberattacks,'' arXiv:2410.20911, 2024.
+
+[reworr2024honeypot] Reworr and D. Volkov, ``LLM agent honeypot: Monitoring AI hacking agents in the wild,'' arXiv:2410.13919, 2024.
+
+[he2023debertav3] P. He, J. Gao, and W. Chen, ``DeBERTaV3: Improving DeBERTa using ELECTRA-style pre-training with gradient-disentangled embedding sharing,'' in Proc. ICLR, 2023.
+
+[deberta_inj] deepset, ``deberta-v3-base-injection,'' Hugging Face model card. Available: https://huggingface.co/deepset/deberta-v3-base-injection (Accessed: Dec. 29, 2026).
+
+[xiao2023cpack] S. Xiao et al., ``C-Pack: Packed resources for general Chinese embeddings,'' arXiv:2309.07597, 2023.
+
+[malkov2020hnsw] Y. A. Malkov and D. A. Yashunin, ``Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs,'' IEEE Trans. Pattern Anal. Mach. Intell., vol. 42, no. 4, pp. 824–836, Apr. 2020.
+
+[qwen25] Qwen Team, ``Qwen2.5 technical report,'' arXiv:2412.15115, 2024.
+
+[radford2023whisper] A. Radford et al., ``Robust speech recognition via large-scale weak supervision,'' in Proc. ICML, PMLR vol. 202, 2023, pp. 28492–28518.
+
+[qdrant] Qdrant, ``Qdrant documentation.'' Available: https://qdrant.tech/documentation/ (Accessed: Dec. 29, 2026).
+
+[ollama] Ollama, ``Windows support and GPU documentation.'' Available: https://docs.ollama.com/windows (Accessed: Dec. 29, 2026).
+
+AUTHOR BIOGRAPHY — Vrishti Singh:
+is with VIT Bhopal University, Madhya Pradesh, India. Her research interests include RAG security, prompt-injection defense, cyber deception, and digital forensics.
